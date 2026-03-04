@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CPU Scheduling Simulator: Round Robin</title>
+    <style>
+        :root {
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --danger: #ef4444;
+            --danger-hover: #dc2626;
+            --idle-color: #cbd5e1;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --transition: all 0.3s ease;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            margin-bottom: 2rem;
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 1rem;
+        }
+
+        h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        p.subtitle {
+            color: var(--text-muted);
+            font-size: 1rem;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 8px;
+            padding: 1.5rem;
+            box-shadow: var(--shadow);
+            margin-bottom: 2rem;
+            border: 1px solid var(--border-color);
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        label {
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        select, input[type="number"] {
+            padding: 0.6rem;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            font-size: 1rem;
+            transition: var(--transition);
+        }
+
+        select:focus, input[type="number"]:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 1.5rem;
+        }
+
+        th, td {
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        th {
+            background-color: #f1f5f9;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        td input {
+            width: 100%;
+            padding: 0.4rem;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+        }
+
+        .btn {
+            padding: 0.6rem 1.2rem;
+            border: none;
+            border-radius: 4px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            font-size: 0.9rem;
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-secondary {
+            background-color: #f1f5f9;
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            background-color: #e2e8f0;
+        }
+
+        .btn-danger {
+            background-color: var(--danger);
+            color: white;
+            padding: 0.4rem 0.8rem;
+            font-size: 0.8rem;
+        }
+
+        .btn-danger:hover {
+            background-color: var(--danger-hover);
+        }
+
+        .actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .error-message {
+            color: var(--danger);
+            font-size: 0.9rem;
+            margin-top: 1rem;
+            display: none;
+            font-weight: 500;
+        }
+
+        /* Results Section */
+        #results-section {
+            display: none;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+
+        #results-section.visible {
+            display: block;
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .explanation {
+            background-color: #eff6ff;
+            border-left: 4px solid var(--primary);
+            padding: 1rem;
+            margin-bottom: 2rem;
+            border-radius: 0 4px 4px 0;
+            font-size: 0.95rem;
+        }
+
+        /* Gantt Chart */
+        .gantt-container {
+            margin: 2rem 0 3rem 0;
+            padding-bottom: 20px; /* Space for time labels */
+        }
+
+        .gantt-chart {
+            display: flex;
+            height: 60px;
+            border: 2px solid var(--text-main);
+            border-radius: 4px;
+            position: relative;
+            overflow: hidden;
+            background: #fff;
+        }
+
+        .gantt-block {
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-right: 1px solid var(--text-main);
+            font-weight: 600;
+            position: relative;
+            transform-origin: left;
+            animation: expandRight 0.5s ease-out forwards;
+            opacity: 0; /* Handled by animation */
+            color: white;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+            box-sizing: border-box;
+        }
+
+        .gantt-block:last-child {
+            border-right: none;
+        }
+
+        .gantt-block.idle {
+            background: repeating-linear-gradient(
+                45deg,
+                var(--idle-color),
+                var(--idle-color) 10px,
+                #e2e8f0 10px,
+                #e2e8f0 20px
+            );
+            color: var(--text-main);
+            text-shadow: none;
+        }
+
+        .time-label {
+            position: absolute;
+            bottom: -25px;
+            transform: translateX(-50%);
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            animation: fadeIn 0.3s ease-out forwards;
+            opacity: 0;
+        }
+
+        .metrics-summary {
+            display: flex;
+            gap: 2rem;
+            margin-top: 1rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        @keyframes expandRight {
+            0% { transform: scaleX(0); opacity: 0; }
+            100% { transform: scaleX(1); opacity: 1; }
+        }
+
+        @keyframes fadeIn {
+            0% { opacity: 0; transform: translate(-50%, -10px); }
+            100% { opacity: 1; transform: translate(-50%, 0); }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>CPU Scheduling Simulator</h1>
+        <p class="subtitle">Operating Systems Laboratory Assignment</p>
+    </header>
+
+    <main>
+        <section class="card">
+            <div class="controls-grid">
+                <div class="form-group">
+                    <label for="algorithm">Scheduling Algorithm</label>
+                    <select id="algorithm" disabled>
+                        <option value="RR" selected>Round Robin (Preemptive)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="quantum">Time Quantum (q)</label>
+                    <input type="number" id="quantum" min="1" value="2" required>
+                </div>
+            </div>
+
+            <table id="process-table">
+                <thead>
+                    <tr>
+                        <th>Process ID</th>
+                        <th>Arrival Time (AT)</th>
+                        <th>Burst Time (BT)</th>
+                        <th style="width: 100px;">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="process-body">
+                    <tr>
+                        <td>P1</td>
+                        <td><input type="number" class="at-input" min="0" value="0"></td>
+                        <td><input type="number" class="bt-input" min="1" value="5"></td>
+                        <td><button class="btn btn-danger" onclick="removeRow(this)">Remove</button></td>
+                    </tr>
+                    <tr>
+                        <td>P2</td>
+                        <td><input type="number" class="at-input" min="0" value="1"></td>
+                        <td><input type="number" class="bt-input" min="1" value="3"></td>
+                        <td><button class="btn btn-danger" onclick="removeRow(this)">Remove</button></td>
+                    </tr>
+                    <tr>
+                        <td>P3</td>
+                        <td><input type="number" class="at-input" min="0" value="2"></td>
+                        <td><input type="number" class="bt-input" min="1" value="1"></td>
+                        <td><button class="btn btn-danger" onclick="removeRow(this)">Remove</button></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="actions">
+                <button class="btn btn-secondary" onclick="addRow()">+ Add Process</button>
+                <button class="btn btn-primary" onclick="runSimulation()">Run Simulation</button>
+            </div>
+            <div id="error-msg" class="error-message"></div>
+        </section>
+
+        <section id="results-section" class="card">
+            <h2>Simulation Results</h2>
+            
+            <div class="explanation">
+                <strong>Round Robin (RR) Scheduling:</strong> Designed for time-sharing systems. The CPU scheduler goes around the ready queue, allocating the CPU to each process for a time interval of up to 1 time quantum. If a process's burst exceeds the quantum, it is preempted and put back at the tail of the ready queue.
+                <br><br>
+                <em>Formulas used:</em> <br>
+                $Turnaround Time = Completion Time - Arrival Time$<br>
+                $Waiting Time = Turnaround Time - Burst Time$
+            </div>
+
+            <h3>Gantt Chart</h3>
+            <div class="gantt-container">
+                <div id="gantt-chart" class="gantt-chart"></div>
+                <div id="gantt-labels" style="position: relative; height: 20px;"></div>
+            </div>
+
+            <h3>Process Metrics</h3>
+            <table id="results-table">
+                <thead>
+                    <tr>
+                        <th>Process ID</th>
+                        <th>Arrival Time</th>
+                        <th>Burst Time</th>
+                        <th>Completion Time</th>
+                        <th>Turnaround Time</th>
+                        <th>Waiting Time</th>
+                    </tr>
+                </thead>
+                <tbody id="results-body"></tbody>
+            </table>
+
+            <div class="metrics-summary">
+                <div id="avg-wt">Average Waiting Time: 0.00</div>
+                <div id="avg-tat">Average Turnaround Time: 0.00</div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        let processCount = 3;
+        const colors = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#14b8a6', '#f43f5e'];
+
+        function addRow() {
+            processCount++;
+            const tbody = document.getElementById('process-body');
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>P${processCount}</td>
+                <td><input type="number" class="at-input" min="0" value="0"></td>
+                <td><input type="number" class="bt-input" min="1" value="1"></td>
+                <td><button class="btn btn-danger" onclick="removeRow(this)">Remove</button></td>
+            `;
+            tbody.appendChild(tr);
+        }
+
+        function removeRow(btn) {
+            const tbody = document.getElementById('process-body');
+            if (tbody.children.length > 1) {
+                btn.closest('tr').remove();
+            } else {
+                showError("At least one process is required.");
+            }
+        }
+
+        function showError(msg) {
+            const errorDiv = document.getElementById('error-msg');
+            errorDiv.textContent = msg;
+            errorDiv.style.display = 'block';
+            setTimeout(() => { errorDiv.style.display = 'none'; }, 4000);
+        }
+
+        function runSimulation() {
+            const quantumInput = document.getElementById('quantum').value;
+            const quantum = parseInt(quantumInput);
+
+            if (isNaN(quantum) || quantum <= 0) {
+                showError("Time Quantum must be a positive integer.");
+                return;
+            }
+
+            const rows = document.querySelectorAll('#process-body tr');
+            let processes = [];
+            let isValid = true;
+
+            rows.forEach((row, index) => {
+                const pid = row.cells[0].textContent;
+                const at = parseInt(row.querySelector('.at-input').value);
+                const bt = parseInt(row.querySelector('.bt-input').value);
+
+                if (isNaN(at) || at < 0 || isNaN(bt) || bt <= 0) {
+                    isValid = false;
+                }
+
+                processes.push({
+                    id: pid,
+                    originalIndex: index, // for color mapping
+                    at: at,
+                    bt: bt,
+                    rem_bt: bt,
+                    ct: 0,
+                    tat: 0,
+                    wt: 0
+                });
+            });
+
+            if (!isValid) {
+                showError("Please enter valid positive integers for Arrival and Burst times.");
+                return;
+            }
+
+            simulateRoundRobin(processes, quantum);
+        }
+
+        function simulateRoundRobin(processes, quantum) {
+            // Sort strictly by Arrival Time. If tie, by input order
+            processes.sort((a, b) => {
+                if (a.at === b.at) return a.originalIndex - b.originalIndex;
+                return a.at - b.at;
+            });
+
+            let currentTime = 0;
+            let completed = 0;
+            let queue = [];
+            let gantt = [];
+            let isAdded = new Array(processes.length).fill(false);
+
+            // Function to add arriving processes to queue
+            const checkArrivals = () => {
+                for (let i = 0; i < processes.length; i++) {
+                    if (processes[i].at <= currentTime && !isAdded[i] && processes[i].rem_bt > 0) {
+                        queue.push(processes[i]);
+                        isAdded[i] = true;
+                    }
+                }
+            };
+
+            // Initial arrivals at time 0
+            checkArrivals();
+
+            while (completed < processes.length) {
+                if (queue.length === 0) {
+                    // CPU is Idle
+                    let nextArrival = Number.MAX_SAFE_INTEGER;
+                    for (let i = 0; i < processes.length; i++) {
+                        if (!isAdded[i] && processes[i].at < nextArrival) {
+                            nextArrival = processes[i].at;
+                        }
+                    }
+                    
+                    if (nextArrival !== Number.MAX_SAFE_INTEGER) {
+                        gantt.push({ id: 'Idle', start: currentTime, end: nextArrival, isIdle: true });
+                        currentTime = nextArrival;
+                        checkArrivals();
+                    }
+                } else {
+                    let currentP = queue.shift();
+                    let timeSlice = Math.min(currentP.rem_bt, quantum);
+                    let startTime = currentTime;
+                    
+                    currentTime += timeSlice;
+                    currentP.rem_bt -= timeSlice;
+
+                    // Merge contiguous blocks in Gantt if possible (cleaner visualization)
+                    let lastGantt = gantt[gantt.length - 1];
+                    if (lastGantt && lastGantt.id === currentP.id && lastGantt.end === startTime) {
+                        lastGantt.end = currentTime;
+                    } else {
+                        gantt.push({ 
+                            id: currentP.id, 
+                            originalIndex: currentP.originalIndex,
+                            start: startTime, 
+                            end: currentTime, 
+                            isIdle: false 
+                        });
+                    }
+
+                    // Check for new arrivals exactly up to the new currentTime BEFORE pushing the preempted process
+                    checkArrivals();
+
+                    if (currentP.rem_bt > 0) {
+                        queue.push(currentP); // Re-queue
+                    } else {
+                        currentP.ct = currentTime;
+                        currentP.tat = currentP.ct - currentP.at;
+                        currentP.wt = currentP.tat - currentP.bt;
+                        completed++;
+                    }
+                }
+            }
+
+            renderResults(processes, gantt);
+        }
+
+        function renderResults(processes, gantt) {
+            // Sort back to original PID order for the table
+            processes.sort((a, b) => a.originalIndex - b.originalIndex);
+
+            const tbody = document.getElementById('results-body');
+            tbody.innerHTML = '';
+            
+            let totalWT = 0;
+            let totalTAT = 0;
+
+            processes.forEach(p => {
+                totalWT += p.wt;
+                totalTAT += p.tat;
+                
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td style="font-weight: 600;">${p.id}</td>
+                    <td>${p.at}</td>
+                    <td>${p.bt}</td>
+                    <td>${p.ct}</td>
+                    <td>${p.tat}</td>
+                    <td>${p.wt}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            const n = processes.length;
+            document.getElementById('avg-wt').textContent = `Average Waiting Time: ${(totalWT / n).toFixed(2)}`;
+            document.getElementById('avg-tat').textContent = `Average Turnaround Time: ${(totalTAT / n).toFixed(2)}`;
+
+            renderGanttChart(gantt);
+
+            // Show results section with animation
+            const resultsSection = document.getElementById('results-section');
+            resultsSection.classList.remove('visible');
+            setTimeout(() => {
+                resultsSection.classList.add('visible');
+                resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 50);
+        }
+
+        function renderGanttChart(gantt) {
+            const chart = document.getElementById('gantt-chart');
+            const labelsContainer = document.getElementById('gantt-labels');
+            chart.innerHTML = '';
+            labelsContainer.innerHTML = '';
+
+            const totalTime = gantt[gantt.length - 1].end;
+            
+            // Start label (0)
+            const startLabel = document.createElement('div');
+            startLabel.className = 'time-label';
+            startLabel.style.left = '0%';
+            startLabel.textContent = gantt[0].start;
+            labelsContainer.appendChild(startLabel);
+
+            gantt.forEach((block, index) => {
+                const blockDuration = block.end - block.start;
+                const widthPercentage = (blockDuration / totalTime) * 100;
+                
+                const div = document.createElement('div');
+                div.className = `gantt-block ${block.isIdle ? 'idle' : ''}`;
+                div.style.width = `${widthPercentage}%`;
+                div.style.animationDelay = `${index * 0.1}s`;
+                div.textContent = block.id;
+
+                if (!block.isIdle) {
+                    // Use predefined color based on original process index, looping if necessary
+                    div.style.backgroundColor = colors[block.originalIndex % colors.length];
+                }
+
+                chart.appendChild(div);
+
+                // End time label for this block
+                const endPosPercentage = (block.end / totalTime) * 100;
+                const timeLabel = document.createElement('div');
+                timeLabel.className = 'time-label';
+                timeLabel.style.left = `${endPosPercentage}%`;
+                timeLabel.style.animationDelay = `${index * 0.1}s`;
+                timeLabel.textContent = block.end;
+                labelsContainer.appendChild(timeLabel);
+            });
+        }
+    </script>
+</body>
+</html>
